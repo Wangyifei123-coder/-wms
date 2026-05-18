@@ -1,4 +1,4 @@
-package org.jeecg.modules.wms.config;
+package org.jeecg.modules.wms;
 
 /**
  * @author Mr.M
