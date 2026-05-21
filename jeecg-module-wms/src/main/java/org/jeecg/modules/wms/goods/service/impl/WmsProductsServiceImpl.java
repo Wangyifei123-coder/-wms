@@ -6,10 +6,7 @@ import org.jeecg.common.util.RedisUtil;
 import org.jeecg.modules.wms.goods.entity.*;
 import org.jeecg.modules.wms.goods.excel.WmsProductsImport;
 import org.jeecg.modules.wms.goods.mapper.WmsProductsMapper;
-import org.jeecg.modules.wms.goods.service.IWmsCargoOwnersService;
-import org.jeecg.modules.wms.goods.service.IWmsProductCategoriesService;
-import org.jeecg.modules.wms.goods.service.IWmsProductImagesService;
-import org.jeecg.modules.wms.goods.service.IWmsProductsService;
+import org.jeecg.modules.wms.goods.service.*;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -39,6 +36,9 @@ public class WmsProductsServiceImpl extends ServiceImpl<WmsProductsMapper, WmsPr
 
     @Autowired
     private IWmsProductImagesService wmsProductImagesService;
+
+    @Autowired
+    private IWmsProductBrandService wmsProductBrandService;
 
     @Transactional(rollbackFor = Exception.class)
     @Override
@@ -139,14 +139,6 @@ public class WmsProductsServiceImpl extends ServiceImpl<WmsProductsMapper, WmsPr
     }
 
 
-    /**
-     * @Description: 商品信息表
-     * @Author: jeecg-boot
-     * @Date:   2025-04-14
-     * @Version: V1.0
-     */
-    @Service
-    public class WmsProductsServiceImpl extends ServiceImpl<WmsProductsMapper, WmsProducts> implements IWmsProductsService {
 
         /**
          * 导入商品
@@ -167,6 +159,7 @@ public class WmsProductsServiceImpl extends ServiceImpl<WmsProductsMapper, WmsPr
         private WmsProducts convertWmsProducts(WmsProductsImport wmsProductsImport) {
             WmsProducts wmsProducts = new WmsProducts();
             BeanUtils.copyProperties(wmsProductsImport,wmsProducts);
+
             //处理名称
             //货主名称
             String ownerName = wmsProductsImport.getOwnerName();

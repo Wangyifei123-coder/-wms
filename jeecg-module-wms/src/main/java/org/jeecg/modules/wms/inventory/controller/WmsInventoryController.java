@@ -1,5 +1,6 @@
 package org.jeecg.modules.wms.inventory.controller;
 
+import java.net.URLEncoder;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -8,13 +9,20 @@ import java.util.stream.Collectors;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
+
+import com.alibaba.excel.EasyExcel;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.common.system.query.QueryGenerator;
 import org.jeecg.common.system.query.QueryRuleEnum;
 import org.jeecg.common.util.oConvertUtils;
+import org.jeecg.modules.wms.goods.entity.WmsProducts;
+import org.jeecg.modules.wms.goods.excel.ImportGoodsListener;
+import org.jeecg.modules.wms.goods.excel.WmsProductsImport;
 import org.jeecg.modules.wms.inventory.entity.WmsInventory;
+import org.jeecg.modules.wms.inventory.excel.ImportInventoryListener;
+import org.jeecg.modules.wms.inventory.excel.WmsInventoryImport;
 import org.jeecg.modules.wms.inventory.service.IWmsInventoryService;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -160,23 +168,31 @@ public class WmsInventoryController extends JeecgController<WmsInventory, IWmsIn
     * @param request
     * @param wmsInventory
     */
-    @RequiresPermissions("inventory:wms_inventory:exportXls")
     @RequestMapping(value = "/exportXls")
-    public ModelAndView exportXls(HttpServletRequest request, WmsInventory wmsInventory) {
-        return super.exportXls(request, wmsInventory, WmsInventory.class, "库存表");
-    }
+	public void exportXls(HttpServletRequest request,HttpServletResponse response, WmsInventory wmsInventory) throws IOException {
+		//查询库存列表
+		Result<IPage<WmsInventory>> iPageResult = queryPageList(wmsInventory, 1, 1000, request);
+		List<WmsInventory> list = iPageResult.getResult().getRecords();
 
+		// 这里注意 有同学反应使用swagger 会导致各种问题，请直接用浏览器或者用postman
+		response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+		response.setCharacterEncoding("utf-8");
+		// 这里URLEncoder.encode可以防止中文乱码 当然和easyexcel没有关系
+		String fileName = URLEncoder.encode("测试", "UTF-8").replaceAll("\\+", "%20");
+		response.setHeader("Content-disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
+		EasyExcel.write(response.getOutputStream(), WmsInventory.class).sheet("模板").doWrite(list);
+
+
+	}
     /**
       * 通过excel导入数据
-    *
-    * @param request
-    * @param response
+    * @param file
     * @return
     */
     @RequiresPermissions("inventory:wms_inventory:importExcel")
     @RequestMapping(value = "/importExcel", method = RequestMethod.POST)
-    public Result<?> importExcel(HttpServletRequest request, HttpServletResponse response) {
-        return super.importExcel(request, response, WmsInventory.class);
-    }
-
+	public Result<?> importExcel(MultipartFile file) throws IOException {
+		EasyExcel.read(file.getInputStream(), WmsInventoryImport.class, new ImportInventoryListener(wmsInventoryService)).sheet().doRead();
+		return Result.OK("文件导入成功！");
+	}
 }
