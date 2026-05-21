@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.jeecg.modules.wms.inventory.mapper.WmsInventoryMapper">
+
+    <select id="queryList"
+            parameterType="org.jeecg.modules.wms.inventory.entity.WmsInventory"
+            resultType="org.jeecg.modules.wms.inventory.entity.WmsInventory">
+        select a.*,
+               b.product_name,
+               b.product_code,
+               d.owner_name,
+               d.owner_code,
+               c.warehouse_name,
+               e.location_type,
+               f.zone_type,
+               f.zone_name
+        from wms_inventory a
+        inner join wms_products b on a.product_id = b.id
+        inner join wms_warehouses c on a.warehouse_id = c.id
+        inner join wms_cargo_owners d on a.owner_id = d.id
+        inner join wms_storage_locations e on a.location_code = e.location_code
+        inner join wms_storage_zones f on e.zone_id = f.id
+        where 1=1
+        <if test="productId != null and productId !=''">
+            and a.product_id = #{productId}
+        </if>
+        <if test="locationCode != null and locationCode !=''">
+            and a.location_code like concat('%',#{locationCode},'%')
+        </if>
+        <if test="containerCode != null and containerCode !=''">
+            and a.container_code like concat('%',#{containerCode},'%')
+        </if>
+        <if test="batchNumber != null and batchNumber !=''">
+            and a.batch_number = #{batchNumber}
+        </if>
+        <if test="warehouseId != null and warehouseId !=''">
+            and a.warehouse_id = #{warehouseId}
+        </if>
+        <if test="ownerId != null and ownerId !=''">
+            and a.owner_id = #{ownerId}
+        </if>
+        order by a.create_time desc
+    </select>
+
+</mapper>

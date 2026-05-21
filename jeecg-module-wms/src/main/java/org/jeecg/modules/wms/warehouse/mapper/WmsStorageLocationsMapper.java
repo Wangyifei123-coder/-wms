@@ -7,18 +7,11 @@ import org.jeecg.modules.wms.warehouse.entity.WmsStorageLocations;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**
- * @Description: 储位表
+ * @Description: 库位表
  * @Author: jeecg-boot
- * @Date:   2026-05-14
+ * @Date:   2025-04-10
  * @Version: V1.0
  */
 public interface WmsStorageLocationsMapper extends BaseMapper<WmsStorageLocations> {
 
-
-    //分页查询库区信息
-    public List<WmsStorageLocations> queryList(WmsStorageLocations wmsStorageLocations);
-
-
-    //修改储位信息
-    void edit(WmsStorageLocations wmsStorageLocations);
 }

@@ -1,10 +1,12 @@
 package org.jeecg.modules.wms.inorder.service.impl;
 
 import cn.hutool.core.date.DateUtil;
+import com.baomidou.mybatisplus.core.injector.methods.SelectById;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.PageDTO;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
+import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.util.DateUtils;
 import org.jeecg.common.util.RedisUtil;
 import org.jeecg.modules.wms.WarehouseDictEnum;
@@ -12,6 +14,7 @@ import org.jeecg.modules.wms.inorder.entity.WmsStockInOrders;
 import org.jeecg.modules.wms.inorder.entity.WmsStockInOrderItems;
 import org.jeecg.modules.wms.inorder.mapper.WmsStockInOrderItemsMapper;
 import org.jeecg.modules.wms.inorder.mapper.WmsStockInOrdersMapper;
+import org.jeecg.modules.wms.inorder.service.IWmsStockInOrderItemsService;
 import org.jeecg.modules.wms.inorder.service.IWmsStockInOrdersService;
 import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -19,8 +22,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import java.io.Serializable;
 import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * @Description: 入库单主表
@@ -37,6 +43,8 @@ public class WmsStockInOrdersServiceImpl extends ServiceImpl<WmsStockInOrdersMap
 	private WmsStockInOrderItemsMapper wmsStockInOrderItemsMapper;
 	@Autowired
 	private RedisUtil redisUtil;
+	@Autowired
+	private IWmsStockInOrderItemsService wmsStockInOrderItemsService;
 
 
 	/**
@@ -94,23 +102,61 @@ public class WmsStockInOrdersServiceImpl extends ServiceImpl<WmsStockInOrdersMap
 		}
 	}
 
+	/**
+	 * 更新入库单
+	 * @param wmsStockInOrders
+	 * @param wmsStockInOrderItemsList
+	 */
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public void updateMain(WmsStockInOrders wmsStockInOrders,List<WmsStockInOrderItems> wmsStockInOrderItemsList) {
-		wmsStockInOrdersMapper.updateById(wmsStockInOrders);
-
-		//1.先删除子表数据
-		wmsStockInOrderItemsMapper.deleteByMainId(wmsStockInOrders.getId());
-
-		//2.子表数据重新插入
-		if(wmsStockInOrderItemsList!=null && wmsStockInOrderItemsList.size()>0) {
-			for(WmsStockInOrderItems entity:wmsStockInOrderItemsList) {
-				//外键设置
-				entity.setOrderId(wmsStockInOrders.getId());
-				wmsStockInOrderItemsMapper.insert(entity);
-			}
+		//初始状态、审核失败状态可以修改
+		if(!(WarehouseDictEnum.INBOUND_INITIAL.getCode().equals(wmsStockInOrders.getStatus())
+				|| WarehouseDictEnum.INBOUND_REJECTED.getCode().equals(wmsStockInOrders.getStatus()))){
+			throw new JeecgBootException("非初始状态、审核失败状态入库单不允许修改");
 		}
+
+		if(wmsStockInOrderItemsList==null || wmsStockInOrderItemsList.size()<=0){
+			//抛出异常
+			throw new JeecgBootException("请选择入库单明细");
+		}
+		//删除入库单明细数据
+		wmsStockInOrderItemsMapper.deleteByMainId(wmsStockInOrders.getId());
+		//对子表数据按商品分组,使用Stream流实现
+		Map<String, List<WmsStockInOrderItems>> collect = wmsStockInOrderItemsList.stream().collect(Collectors.groupingBy(WmsStockInOrderItems::getProductId));
+		//对List<WmsStockInOrderItems>进行合并
+		List<WmsStockInOrderItems> mergeList = new ArrayList<>();
+		collect.entrySet().stream().forEach(entry -> {
+			List<WmsStockInOrderItems> value = entry.getValue();
+			WmsStockInOrderItems merge = value.get(0);
+			//明细的状态为初始状态
+			merge.setStatus(WarehouseDictEnum.INBOUND_DETAIL_INITIAL.getCode());
+			//入库单主表id
+			merge.setOrderId(wmsStockInOrders.getId());
+			if(value!=null && value.size()>1){
+				merge.setExpectedQuantity(value.stream().mapToInt(WmsStockInOrderItems::getExpectedQuantity).sum());
+				mergeList.add( merge);
+			}else{
+				mergeList.add(merge);
+			}
+		});
+
+		int sum = mergeList.stream().mapToInt(WmsStockInOrderItems::getExpectedQuantity).sum();
+		wmsStockInOrders.setTotalExpectedQuantity(sum);
+
+		//添加子表数据
+		boolean b = wmsStockInOrderItemsService.saveBatch(mergeList);
+		if(!b){
+			throw new JeecgBootException("保存入库单明细失败");
+		}
+		//更新入库单
+		int i = wmsStockInOrdersMapper.updateById(wmsStockInOrders);
+		if(i<=0){
+			throw new JeecgBootException("更新入库单失败");
+		}
+
 	}
+
 
 	@Override
 	@Transactional(rollbackFor = Exception.class)
@@ -152,5 +198,94 @@ public class WmsStockInOrdersServiceImpl extends ServiceImpl<WmsStockInOrdersMap
 
 		return pageDTO;
 	}
+
+	/**
+	 * 提交审核
+	 * @param id
+	 */
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public void submitAudit(String id) {
+
+		WmsStockInOrders order = getById(id);
+		//查询入库单是否为空
+		if(order == null){
+			throw new JeecgBootException("入库单为空");
+		}
+
+		//检验入库单状态
+		if(!(WarehouseDictEnum.INBOUND_INITIAL.getCode().equals(order.getStatus()) ||
+				WarehouseDictEnum.INBOUND_REJECTED.getCode().equals(order.getStatus()))){
+	throw new JeecgBootException("非初始状态、审核失败状态的入库单不允许提交审核");
+}
+
+		//更新入库单状态为提交审核
+		order.setStatus(WarehouseDictEnum.INBOUND_SUBMIT_AUDIT.getCode());
+		wmsStockInOrdersMapper.updateById(order);
+	}
+
+
+	/**
+	 * 审核
+	 * @param wmsStockInOrders
+	 */
+	@Override
+	public void audit(WmsStockInOrders wmsStockInOrders) {
+
+		WmsStockInOrders order = getById(wmsStockInOrders.getId());
+		//查询入库单是否为空
+		if(order == null){
+			throw new JeecgBootException("入库单为空");
+		}
+		//查询入库明细是否为空
+		List<WmsStockInOrderItems> items = wmsStockInOrderItemsMapper.selectByMainId(order.getId());
+		if(items == null || items.size()<=0){
+			throw new JeecgBootException("入库单明细为空");
+		}
+		//检验入库单状态
+		if(!(WarehouseDictEnum.INBOUND_SUBMIT_AUDIT.getCode().equals(order.getStatus()))){
+			throw new JeecgBootException("非提交审核状态的入库单不允许审核");
+		}
+		//更新入库单状态
+		order.setStatus(wmsStockInOrders.getStatus());
+
+		wmsStockInOrdersMapper.updateById(order);
+	}
+
+	/**
+	 * 更新收货完成状态
+	 * @param stockInOrderId 入库单id
+	 */
+	public String updateReceivedStatus(String stockInOrderId){
+		WmsStockInOrders stockInOrdersUpdate = getById(stockInOrderId);
+		if(stockInOrdersUpdate==null) {
+			//异常
+			throw new JeecgBootException("入库单不存在");
+		}
+		//当前状态只有是收货中或审核通过时方可更新收货状态
+		if(!(WarehouseDictEnum.INBOUND_RECEIVING.getCode().equals(stockInOrdersUpdate.getStatus())
+				|| WarehouseDictEnum.INBOUND_APPROVED.getCode().equals(stockInOrdersUpdate.getStatus()))){
+			throw new JeecgBootException("非收货中、审核通过状态入库单不允许更新收货状态");
+		}
+		//根据入库单id查询所有入库单明细的完成数量总和
+		List<WmsStockInOrderItems> stockInOrderItems = wmsStockInOrderItemsService.selectByMainId(stockInOrderId);
+		//使用stream流汇总stockInOrderItems中完成收货数量总和
+		int totalCompletedQuantity = stockInOrderItems.stream().mapToInt(WmsStockInOrderItems::getReceivedQuantity).sum();
+		//不良品数量
+		int totalBadQuantity = stockInOrderItems.stream().mapToInt(WmsStockInOrderItems::getDefectiveQuantity).sum();
+		// 如果stockInOrderItems中存在一个未收货完成则最终状态为未收货完成，否则为收货完成
+		boolean b1 = stockInOrderItems.stream().anyMatch(stockInOrderItem -> !stockInOrderItem.getStatus().equals(WarehouseDictEnum.INBOUND_DETAIL_RECEIVED.getCode()));
+		//新状态
+		String status = b1 ? WarehouseDictEnum.INBOUND_RECEIVING.getCode() : WarehouseDictEnum.INBOUND_RECEIVED.getCode();
+		//更新收货总量
+		stockInOrdersUpdate.setTotalReceivedQuantity(totalCompletedQuantity);
+		//更新不良品数量
+		stockInOrdersUpdate.setTotalDefectiveQuantity(totalBadQuantity);
+		stockInOrdersUpdate.setStatus(status);
+		updateById(stockInOrdersUpdate);
+		return status;
+	}
+
+
 
 }

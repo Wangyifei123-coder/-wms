@@ -64,4 +64,23 @@ public interface IWmsStockInOrdersService extends IService<WmsStockInOrders> {
 	 */
 	IPage<WmsStockInOrders> queryList(WmsStockInOrders wmsStockInOrders, Integer pageNo, Integer pageSize);
 
+	/**
+	 * 提交审核
+	 * @param id
+	 */
+	void submitAudit(String id);
+
+
+	/**
+	 * 审核
+	 * @param wmsStockInOrders
+	 */
+	void audit(WmsStockInOrders wmsStockInOrders);
+
+	/**
+	 * 更新收货完成状态
+	 * @param stockInOrderId 入库单id
+	 * @return 更新后的入库单状态
+	 */
+	String updateReceivedStatus(String stockInOrderId);
 }

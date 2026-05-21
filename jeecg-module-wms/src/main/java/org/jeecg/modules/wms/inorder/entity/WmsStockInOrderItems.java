@@ -1,10 +1,8 @@
 package org.jeecg.modules.wms.inorder.entity;
 
 import java.io.Serializable;
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.TableLogic;
+
+import com.baomidou.mybatisplus.annotation.*;
 import org.jeecg.common.constant.ProvinceCityArea;
 import org.jeecg.common.util.SpringContextUtils;
 import lombok.Data;
@@ -81,4 +79,10 @@ public class WmsStockInOrderItems implements Serializable {
 	@Excel(name = "状态", width = 15)
     @Schema(description = "状态")
     private String status;
+    //商品名称
+    @TableField(exist = false)
+    private String productName;
+    //商品编码
+    @TableField(exist = false)
+    private String productCode;
 }

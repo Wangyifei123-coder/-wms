@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * @Description: 商品类别
  * @Author: jeecg-boot
- * @Date:   2026-05-15
+ * @Date:   2025-04-13
  * @Version: V1.0
  */
 public interface IWmsProductCategoriesService extends IService<WmsProductCategories> {
@@ -71,12 +71,4 @@ public interface IWmsProductCategoriesService extends IService<WmsProductCategor
 	 */
 	List<SelectTreeModel> queryListByPid(String pid);
 
-	/**
-	 * 自动生成分类编码
-	 * 规则：一级分类2位(01,02...)，二级分类=父编码+2位(0101,0102...)，依次类推
-	 *
-	 * @param parentId 父节点ID，根节点传ROOT_PID_VALUE或null
-	 * @return 自动生成的分类编码
-	 */
-	String generateCategoryCode(String parentId);
 }

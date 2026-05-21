@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.jeecg.modules.wms.wmstask.mapper.WmsTasksRecordsMapper">
+
+    <select id="queryList"
+            parameterType="org.jeecg.modules.wms.wmstask.entity.WmsTasksRecords"
+            resultType="org.jeecg.modules.wms.wmstask.entity.WmsTasksRecords">
+
+    select a.*,
+           b.order_number as stock_in_order_number,
+           c.warehouse_name,
+           d.owner_name,
+           e.product_name
+
+    from wms_tasks_records a
+    left join wms_stock_in_orders b on a.stock_in_order_id = b.id
+    left join wms_warehouses c on b.warehouse_id = c.id
+    left join wms_cargo_owners d on b.owner_id = d.id
+    left join wms_products e on a.product_id = e.id
+
+    <where>
+        <if test="taskNumber != null">
+            and a.task_number = #{taskNumber}
+        </if>
+    </where>
+
+
+    </select>
+</mapper>

@@ -123,6 +123,39 @@ public class WmsStockInOrdersController {
 		wmsStockInOrdersService.updateMain(wmsStockInOrders, wmsStockInOrdersPage.getWmsStockInOrderItemsList());
 		return Result.OK("编辑成功!");
 	}
+
+	 /**
+	  *  提交审核
+	  *
+	  * @Param id
+	  */
+	 @AutoLog(value = "入库单主表-提交审核")
+	 @Operation(summary="入库单主表-提交审核")
+	 //@RequiresPermissions("inorder:wms_stock_in_orders:submitAudit")
+	 @PostMapping(value = "/submitAudit")
+	 public Result<String> submitAudit(@RequestParam(name="id",required=true) String id) {
+		 wmsStockInOrdersService.submitAudit(id);
+
+		 return Result.OK("提交审核成功!");
+	 }
+
+
+	 /**
+	  *  提交审核
+	  *
+	  * @Param wmsStockInOrders
+	  */
+	 @AutoLog(value = "入库单主表-审核")
+	 @Operation(summary="入库单主表-审核")
+	 //@RequiresPermissions("inorder:wms_stock_in_orders:submitAudit")
+	 @RequestMapping(value = "/audit", method = {RequestMethod.PUT,RequestMethod.POST})
+	 public Result<String> audit(@RequestBody WmsStockInOrders wmsStockInOrders) {
+		 wmsStockInOrdersService.audit(wmsStockInOrders);
+
+		 return Result.OK("审核完成!");
+	 }
+
+
 	
 	/**
 	 *   通过id删除

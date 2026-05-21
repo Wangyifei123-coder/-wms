@@ -22,7 +22,7 @@ import lombok.experimental.Accessors;
 /**
  * @Description: 商品品牌
  * @Author: jeecg-boot
- * @Date:   2026-05-15
+ * @Date:   2025-07-19
  * @Version: V1.0
  */
 @Data
@@ -67,6 +67,5 @@ public class WmsProductBrand implements Serializable {
 	/**状态*/
 	@Excel(name = "状态", width = 15)
     @Schema(description = "状态")
-    @Dict(dicCode = "wms_status")
     private String status;
 }

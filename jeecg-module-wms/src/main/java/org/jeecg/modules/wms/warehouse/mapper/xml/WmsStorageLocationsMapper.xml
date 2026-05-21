@@ -1,58 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.jeecg.modules.wms.warehouse.mapper.WmsStorageLocationsMapper">
-    <update id="edit">
-        UPDATE wms_storage_locations
-        <set>
-            <if test="status != null">status = #{status},</if>
-            <if test="zoneId != null">zone_id = #{zoneId},</if>
-            <if test="warehouseId != null">warehouse_id = #{warehouseId},</if>
-            <if test="locationType != null">location_type = #{locationType},</if>
-            <if test="locationCode != null">location_code = #{locationCode},</if>
-            <if test="locationCategory != null">location_category = #{locationCategory},</if>
-            <if test="locationAisle != null">location_aisle = #{locationCode},</if>
-            <if test="locationCode != null">location_code = #{locationAisle},</if>
-            <if test="locationLine != null">location_line = #{locationLine},</if>
-            <if test="locationRank != null">location_rank = #{locationRank},</if>
-            <if test="locationLayer != null">location_layer = #{locationLayer},</if>
-            <if test="locationLength != null">location_length = #{locationLength},</if>
-            <if test="locationWidth != null">location_width = #{locationWidth},</if>
-            <if test="locationCapacity != null">location_capacity = #{locationCapacity},</if>
-            <if test="loadCapacity != null">load_capacity = #{loadCapacity},</if>
-            <if test="isSellable != null">is_sellable = #{isSellable},</if>
 
-        </set>
-    </update>
-
-    <select id="queryList"
-
-        resultType="org.jeecg.modules.wms.warehouse.entity.WmsStorageLocations"
-        parameterType="org.jeecg.modules.wms.warehouse.entity.WmsStorageLocations">
-        SELECT DISTINCT
-        a.*,
-        b.zone_name,
-        c.warehouse_name
-
-        FROM
-        wms_storage_locations a,
-        wms_storage_zones b,
-        wms_warehouses c
-
-        WHERE
-        -- 原来的两表关联条件
-        a.zone_id = b.id
-        -- 新增第三表的关联条件
-        AND a.warehouse_id = c.id
-
-        <if test="warehouseName != null and warehouseName != ''">
-            AND b.warehouse_name LIKE concat('%',#{warehouseName},'%')
-        </if>
-        <if test="status != null and status != ''">
-            AND a.status = #{status}
-        </if>
-        <if test="warehouseId != null and warehouseId != ''">
-            AND a.warehouse_id = #{warehouseId}
-        </if>
-
-    </select>
 </mapper>

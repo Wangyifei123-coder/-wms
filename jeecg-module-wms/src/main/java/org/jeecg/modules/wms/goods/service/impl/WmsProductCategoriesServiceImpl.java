@@ -5,6 +5,7 @@ import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.util.oConvertUtils;
 import org.jeecg.common.system.vo.SelectTreeModel;
 import org.jeecg.modules.wms.goods.entity.WmsProductCategories;
+import org.jeecg.modules.wms.goods.entity.WmsProducts;
 import org.jeecg.modules.wms.goods.mapper.WmsProductCategoriesMapper;
 import org.jeecg.modules.wms.goods.service.IWmsProductCategoriesService;
 import org.springframework.stereotype.Service;
@@ -19,41 +20,51 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 /**
  * @Description: 商品类别
  * @Author: jeecg-boot
- * @Date:   2026-05-15
+ * @Date:   2025-04-13
  * @Version: V1.0
  */
 @Service
 public class WmsProductCategoriesServiceImpl extends ServiceImpl<WmsProductCategoriesMapper, WmsProductCategories> implements IWmsProductCategoriesService {
 
-
-    /**
-	 * 新增节点
-	 */
 	@Override
 	public void addWmsProductCategories(WmsProductCategories wmsProductCategories) {
 	   //新增时设置hasChild为0
 	    wmsProductCategories.setHasChild(IWmsProductCategoriesService.NOCHILD);
 		if(oConvertUtils.isEmpty(wmsProductCategories.getParentId())){
 			wmsProductCategories.setParentId(IWmsProductCategoriesService.ROOT_PID_VALUE);
-		}
-		
-		// 自动生成分类编码：根据父节点ID生成层级编码
-		String categoryCode = generateCategoryCode(wmsProductCategories.getParentId());
-		wmsProductCategories.setCategoryCode(categoryCode);
-		
-		//如果当前节点父ID不为空 则设置父节点的hasChildren 为1
-		if(!IWmsProductCategoriesService.ROOT_PID_VALUE.equals(wmsProductCategories.getParentId())){
+		}else{
+			//如果当前节点父ID不为空 则设置父节点的hasChildren 为1
 			WmsProductCategories parent = baseMapper.selectById(wmsProductCategories.getParentId());
 			if(parent!=null && !"1".equals(parent.getHasChild())){
 				parent.setHasChild("1");
 				baseMapper.updateById(parent);
 			}
 		}
-		baseMapper.insert(wmsProductCategories);
+        //设置分类的编号
+        String code = generateCode(wmsProductCategories.getParentId());
+        wmsProductCategories.setCategoryCode( code);
+        baseMapper.insert(wmsProductCategories);
 	}
-	
+
+    public String generateCode(String parentId) {
+        //编码规则：第一级分类为两位编号，第二级为四位编码(前两位为父类编号，后两位为自身编号)，依次类推
+        //如果parentId为空则查询所有根节点数量，新节点编号为所有分类数量+1
+        if(oConvertUtils.isEmpty(parentId)||parentId.equals(IWmsProductCategoriesService.ROOT_PID_VALUE)){
+            List<WmsProductCategories> list = baseMapper.selectList(new QueryWrapper<WmsProductCategories>().eq("parent_id", IWmsProductCategoriesService.ROOT_PID_VALUE));
+            int i = list.size() + 1;
+            return String.format("%02d", i);
+        }else{
+            //查询父节点
+            WmsProductCategories parent = baseMapper.selectById(parentId);
+            //查询该节点的下属节点
+            List<WmsProductCategories> list = baseMapper.selectList(new QueryWrapper<WmsProductCategories>().eq("parent_id",parentId));
+            int i = list.size() + 1;
+            //新节点编码为父节点编码+i
+            String code = parent.getCategoryCode() + String.format("%02d", i);
+            return code;
+        }
+    }
 	@Override
-	@Transactional(rollbackFor = Exception.class)
 	public void updateWmsProductCategories(WmsProductCategories wmsProductCategories) {
 		WmsProductCategories entity = this.getById(wmsProductCategories.getId());
 		if(entity==null) {
@@ -69,20 +80,10 @@ public class WmsProductCategoriesServiceImpl extends ServiceImpl<WmsProductCateg
 			if(!IWmsProductCategoriesService.ROOT_PID_VALUE.equals(wmsProductCategories.getParentId())) {
 				baseMapper.updateTreeNodeStatus(wmsProductCategories.getParentId(), IWmsProductCategoriesService.HASCHILD);
 			}
-			
-			// 父节点改变时，重新生成该节点及其所有子节点的编码
-			String regeneratedCode = generateCategoryCode(wmsProductCategories.getParentId());
-			wmsProductCategories.setCategoryCode(regeneratedCode);
-			
-			baseMapper.updateById(wmsProductCategories);
-			
-			// 级联更新所有子节点的编码
-			regenerateChildrenCodes(wmsProductCategories.getId(), regeneratedCode);
-		}else{
-			baseMapper.updateById(wmsProductCategories);
 		}
+		baseMapper.updateById(wmsProductCategories);
 	}
-	
+
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public void deleteWmsProductCategories(String id) throws JeecgBootException {
@@ -120,7 +121,7 @@ public class WmsProductCategoriesServiceImpl extends ServiceImpl<WmsProductCateg
             baseMapper.deleteById(id);
         }
 	}
-	
+
 	@Override
     public List<WmsProductCategories> queryTreeListNoPage(QueryWrapper<WmsProductCategories> queryWrapper) {
         List<WmsProductCategories> dataList = baseMapper.selectList(queryWrapper);
@@ -236,115 +237,5 @@ public class WmsProductCategoriesServiceImpl extends ServiceImpl<WmsProductCateg
         }
         return sb;
     }
-
-	/**
-	 * 自动生成分类编码（公开方法）
-	 * 规则：一级分类2位(01,02...)，二级分类=父编码+2位(0101,0102...)，依次类推
-	 *
-	 * @param parentId 父节点ID，根节点传ROOT_PID_VALUE或null
-	 * @return 自动生成的分类编码
-	 */
-	@Override
-	public String generateCategoryCode(String parentId) {
-		// 判断是否为根节点
-		if(oConvertUtils.isEmpty(parentId) || IWmsProductCategoriesService.ROOT_PID_VALUE.equals(parentId)) {
-			return generateRootCategoryCode();
-		} else {
-			return generateChildCategoryCode(parentId);
-		}
-	}
-	
-	/**
-	 * 生成根节点分类编码（一级分类）
-	 * 按01、02、03...顺序递增，删除后不重用
-	 */
-	private String generateRootCategoryCode() {
-		// 查询当前最大的一级分类编码
-		LambdaQueryWrapper<WmsProductCategories> queryWrapper = new LambdaQueryWrapper<>();
-		queryWrapper.eq(WmsProductCategories::getParentId, IWmsProductCategoriesService.ROOT_PID_VALUE);
-		queryWrapper.orderByDesc(WmsProductCategories::getCategoryCode);
-		queryWrapper.last("LIMIT 1");
-		
-		WmsProductCategories lastCategory = baseMapper.selectOne(queryWrapper);
-		
-		// 如果没有数据，从01开始；否则在最大编码基础上+1
-		int nextNumber = 1;
-		if(lastCategory != null && oConvertUtils.isNotEmpty(lastCategory.getCategoryCode())) {
-			try {
-				nextNumber = Integer.parseInt(lastCategory.getCategoryCode()) + 1;
-			} catch (NumberFormatException e) {
-				nextNumber = 1;
-			}
-		}
-		
-		return String.format("%02d", nextNumber);
-	}
-	
-	/**
-	 * 生成子节点分类编码
-	 * 子节点编码 = 父节点编码 + 2位序号(01,02...)
-	 */
-	private String generateChildCategoryCode(String parentId) {
-		WmsProductCategories parent = baseMapper.selectById(parentId);
-		if(parent == null) {
-			throw new JeecgBootException("父节点不存在");
-		}
-		
-		String parentCode = parent.getCategoryCode();
-		if(oConvertUtils.isEmpty(parentCode)) {
-			throw new JeecgBootException("父节点编码为空");
-		}
-		
-		// 查询当前父节点下最大的子节点编码
-		LambdaQueryWrapper<WmsProductCategories> queryWrapper = new LambdaQueryWrapper<>();
-		queryWrapper.eq(WmsProductCategories::getParentId, parentId);
-		queryWrapper.orderByDesc(WmsProductCategories::getCategoryCode);
-		queryWrapper.last("LIMIT 1");
-		
-		WmsProductCategories lastChild = baseMapper.selectOne(queryWrapper);
-		
-		// 提取最后2位序号，计算下一个序号
-		int nextNumber = 1;
-		if(lastChild != null && oConvertUtils.isNotEmpty(lastChild.getCategoryCode())) {
-			String lastChildCode = lastChild.getCategoryCode();
-			String lastTwoDigits = lastChildCode.substring(lastChildCode.length() - 2);
-			try {
-				nextNumber = Integer.parseInt(lastTwoDigits) + 1;
-			} catch (NumberFormatException e) {
-				nextNumber = 1;
-			}
-		}
-		
-		return parentCode + String.format("%02d", nextNumber);
-	}
-	
-	/**
-	 * 递归重新生成所有子节点的编码
-	 * 用于父节点变更时级联更新子节点编码
-	 * 
-	 * @param parentId 父节点ID
-	 * @param parentCode 父节点新编码
-	 */
-	private void regenerateChildrenCodes(String parentId, String parentCode) {
-		// 按编码排序查询所有子节点，确保编号顺序正确
-		LambdaQueryWrapper<WmsProductCategories> queryWrapper = new LambdaQueryWrapper<>();
-		queryWrapper.eq(WmsProductCategories::getParentId, parentId);
-		queryWrapper.orderByAsc(WmsProductCategories::getCategoryCode);
-		List<WmsProductCategories> children = baseMapper.selectList(queryWrapper);
-		
-		if(children != null && !children.isEmpty()) {
-			int index = 1;
-			for(WmsProductCategories child : children) {
-				// 生成新的子节点编码：父编码 + 2位序号
-				String newChildCode = parentCode + String.format("%02d", index);
-				child.setCategoryCode(newChildCode);
-				baseMapper.updateById(child);
-				
-				// 递归更新子节点的子节点
-				regenerateChildrenCodes(child.getId(), newChildCode);
-				index++;
-			}
-		}
-	}
 
 }
