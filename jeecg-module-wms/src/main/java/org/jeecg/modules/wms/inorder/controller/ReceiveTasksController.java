@@ -16,6 +16,7 @@ import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.common.system.base.controller.JeecgController;
 import org.jeecg.common.system.query.QueryGenerator;
 import org.jeecg.common.system.vo.LoginUser;
+import org.jeecg.modules.wms.WarehouseDictEnum;
 import org.jeecg.modules.wms.wmstask.entity.WmsTasks;
 import org.jeecg.modules.wms.wmstask.entity.WmsTasksRecords;
 import org.jeecg.modules.wms.wmstask.service.IWmsTasksRecordsService;
@@ -86,6 +87,7 @@ public class ReceiveTasksController  {
         //QueryWrapper<WmsTasksRecords> queryWrapper = QueryGenerator.initQueryWrapper(wmsTasksRecords, req.getParameterMap());
         //Page<WmsTasksRecords> page = new Page<WmsTasksRecords>(pageNo, pageSize);
         //IPage<WmsTasksRecords> pageList = wmsTasksRecordsService.page(page, queryWrapper);
+        wmsTasksRecords.setTaskType(WarehouseDictEnum.TASK_TYPE_RECEIVING.getCode());
         IPage<WmsTasksRecords> pageList = wmsTasksRecordsService.pageList(wmsTasksRecords,pageNo, pageSize);
 
         return Result.OK(pageList);
@@ -132,9 +134,11 @@ public class ReceiveTasksController  {
         //执行收货操作
         wmsTasksService.receive(wmsTasksRecords);
 
-
         return Result.OK("添加成功！");
     }
+
+
+
 
    /**
     * 通过id查询

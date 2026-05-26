@@ -26,4 +26,10 @@ public interface IWmsStockInOrderItemsService extends IService<WmsStockInOrderIt
 	 * @param stockInOrderItemId 入库单明细id
 	 */
 	void updateReceivedStatus(String stockInOrderItemId);
+
+	/**
+	 * 更新上架总数
+	 * @param stockInOrderItemId
+	 */
+	void updatePutawayStatus(String stockInOrderItemId);
 }

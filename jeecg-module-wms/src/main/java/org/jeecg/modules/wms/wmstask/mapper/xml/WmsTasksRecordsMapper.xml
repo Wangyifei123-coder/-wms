@@ -18,6 +18,9 @@
     left join wms_cargo_owners d on b.owner_id = d.id
     left join wms_products e on a.product_id = e.id
 
+
+
+
     <where>
         <if test="taskNumber != null">
             and a.task_number = #{taskNumber}

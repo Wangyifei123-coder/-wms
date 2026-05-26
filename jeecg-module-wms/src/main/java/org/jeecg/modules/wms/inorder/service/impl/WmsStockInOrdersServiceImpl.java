@@ -286,6 +286,35 @@ public class WmsStockInOrdersServiceImpl extends ServiceImpl<WmsStockInOrdersMap
 		return status;
 	}
 
+	/**
+	 * 更新上架完成状态
+	 * @param stockInOrderId 入库单id
+	 */
+	public String updatePutawayStatus(String stockInOrderId){
+		WmsStockInOrders stockInOrdersUpdate = getById(stockInOrderId);
+		if(stockInOrdersUpdate==null) {
+			throw new JeecgBootException("入库单不存在");
+		}
+		//当前状态只有是上架中方可更新上架状态
+		if(!(WarehouseDictEnum.INBOUND_PUTAWAYING.getCode().equals(stockInOrdersUpdate.getStatus()))){
+			throw new JeecgBootException("非上架中状态的入库单不允许更新上架状态");
+		}
+		//根据入库单id查询所有入库单明细
+		List<WmsStockInOrderItems> stockInOrderItems = wmsStockInOrderItemsService.selectByMainId(stockInOrderId);
+		//使用stream流汇总入库单明细中上架数量总和
+		int totalShelvedQuantity = stockInOrderItems.stream().mapToInt(WmsStockInOrderItems::getShelvedQuantity).sum();
+		//使用stream流汇总入库单明细中收货数量总和
+		int totalReceivedQuantity = stockInOrderItems.stream().mapToInt(WmsStockInOrderItems::getReceivedQuantity).sum();
+		//如果收货总数等于上架总数则上架完成，否则为上架中
+		String status = totalReceivedQuantity > 0 && totalReceivedQuantity == totalShelvedQuantity
+				? WarehouseDictEnum.INBOUND_PUTAWAYED.getCode()
+				: WarehouseDictEnum.INBOUND_PUTAWAYING.getCode();
+		//更新已上架总量
+		stockInOrdersUpdate.setTotalShelvedQuantity(totalShelvedQuantity);
+		stockInOrdersUpdate.setStatus(status);
+		updateById(stockInOrdersUpdate);
+		return status;
+	}
 
 
 }

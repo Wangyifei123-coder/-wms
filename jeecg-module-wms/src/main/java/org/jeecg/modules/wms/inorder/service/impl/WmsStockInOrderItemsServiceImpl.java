@@ -1,11 +1,14 @@
 package org.jeecg.modules.wms.inorder.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.jeecg.modules.wms.WarehouseDictEnum;
 import org.jeecg.modules.wms.inorder.entity.WmsStockInOrderItems;
 import org.jeecg.modules.wms.inorder.mapper.WmsStockInOrderItemsMapper;
 import org.jeecg.modules.wms.inorder.service.IWmsStockInOrderItemsService;
+import org.jeecg.modules.wms.wmstask.entity.WmsTasks;
 import org.jeecg.modules.wms.wmstask.entity.WmsTasksRecords;
+import org.jeecg.modules.wms.wmstask.mapper.WmsTasksRecordsMapper;
 import org.jeecg.modules.wms.wmstask.service.IWmsTasksRecordsService;
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -25,12 +28,23 @@ public class WmsStockInOrderItemsServiceImpl extends ServiceImpl<WmsStockInOrder
 	private WmsStockInOrderItemsMapper wmsStockInOrderItemsMapper;
 	@Autowired
 	private IWmsTasksRecordsService wmsTasksRecordsService;
+	@Autowired
+	private WmsTasksRecordsMapper wmsTasksRecordsMapper;
+
+
+
+
 
 	@Override
 	public List<WmsStockInOrderItems> selectByMainId(String mainId) {
 		return wmsStockInOrderItemsMapper.selectByMainId(mainId);
 	}
 
+
+	/**
+	 * 更新收货状态
+	 * @param stockInOrderItemId 入库单明细id
+	 */
 	@Override
 	public void updateReceivedStatus(String stockInOrderItemId) {
 		//查询入库单明细
@@ -55,5 +69,39 @@ public class WmsStockInOrderItemsServiceImpl extends ServiceImpl<WmsStockInOrder
 		}
 
 		updateById(stockInOrderItemUpdate);
+	}
+
+	/**
+	 * 更新上架总数
+	 * @param stockInOrderItemId
+	 */
+	@Override
+	public void updatePutawayStatus(String stockInOrderItemId) {
+		//根据入库单明细id和上架任务类型查询上架任务记录
+		LambdaQueryWrapper<WmsTasksRecords> queryWrapper = new LambdaQueryWrapper<WmsTasksRecords>()
+				.eq(WmsTasksRecords::getStockInOrderItemId, stockInOrderItemId)
+				.eq(WmsTasksRecords::getTaskType, WarehouseDictEnum.TASK_TYPE_PUTAWAY.getCode())
+				.eq(WmsTasksRecords::getInventoryAttribute, WarehouseDictEnum.INVENTORY_ATTRIBUTE_GOOD.getCode());
+		List<WmsTasksRecords> putawayTasks = wmsTasksRecordsService.list(queryWrapper);
+		//判断是否为空
+		if(putawayTasks.isEmpty()) {
+			return;
+		}
+		//计算上架总数
+		int putawayQuantity = putawayTasks.stream().mapToInt(WmsTasksRecords::getExecQuantity).sum();
+		//查询入库单明细并更新上架总数
+		LambdaUpdateWrapper<WmsStockInOrderItems> wrapper = new LambdaUpdateWrapper<WmsStockInOrderItems>()
+				.eq(WmsStockInOrderItems::getId, stockInOrderItemId)
+				.setSql("shelved_quantity = shelved_quantity + {0}", putawayQuantity);
+
+		update(null,wrapper);
+
+		//如果上架数量等于收货数量则状态为上架完成
+		WmsStockInOrderItems stockInOrderItem = getById(stockInOrderItemId);
+		if(stockInOrderItem.getReceivedQuantity().equals(stockInOrderItem.getShelvedQuantity())){
+			stockInOrderItem.setStatus(WarehouseDictEnum.INBOUND_DETAIL_PUTAWAYED.getCode());
+			updateById(stockInOrderItem);
+		}
+
 	}
 }

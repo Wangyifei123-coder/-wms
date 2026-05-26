@@ -21,6 +21,7 @@ import org.jeecg.modules.wms.warehouse.service.IWmsWarehousesService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
@@ -93,10 +94,22 @@ public class WmsInventoryServiceImpl extends ServiceImpl<WmsInventoryMapper, Wms
      * @param wmsInventoryImportList
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void importProduct(List<WmsInventoryImport> wmsInventoryImportList) {
         for (WmsInventoryImport wmsInventoryImport : wmsInventoryImportList){
             WmsInventory wmsInventory = convertWmsInventory(wmsInventoryImport);
-            wmsInventoryService.save(wmsInventory);
+            WmsInventory existInventory = getInventoryByUniqueKey(
+                    wmsInventory.getProductId(),
+                    wmsInventory.getLocationCode(),
+                    wmsInventory.getBatchNumber());
+            if (existInventory != null) {
+                existInventory.setStockQuantity(existInventory.getStockQuantity() + wmsInventory.getStockQuantity());
+                existInventory.setAvailableQuantity(existInventory.getAvailableQuantity() + wmsInventory.getStockQuantity());
+                wmsInventoryService.updateById(existInventory);
+            } else {
+                wmsInventory.setAvailableQuantity(wmsInventory.getStockQuantity());
+                wmsInventoryService.save(wmsInventory);
+            }
         }
     }
 
@@ -116,6 +129,9 @@ public class WmsInventoryServiceImpl extends ServiceImpl<WmsInventoryMapper, Wms
         LambdaQueryWrapper<WmsWarehouses> queryWrapper1 = new LambdaQueryWrapper<WmsWarehouses>()
                 .eq(WmsWarehouses::getWarehouseName, warehouseName);
         WmsWarehouses wmsWarehouses = wmsWarehousesService.getOne(queryWrapper1);
+        if (wmsWarehouses == null) {
+            throw new RuntimeException("仓库名称【" + warehouseName + "】不存在，请检查导入数据");
+        }
         wmsInventory.setWarehouseId(wmsWarehouses.getId());
 
         //货主编码
@@ -124,6 +140,9 @@ public class WmsInventoryServiceImpl extends ServiceImpl<WmsInventoryMapper, Wms
         LambdaQueryWrapper<WmsCargoOwners> queryWrapper2 = new LambdaQueryWrapper<WmsCargoOwners>()
                 .eq(WmsCargoOwners::getOwnerCode, ownerCode);
         WmsCargoOwners wmsCargoOwners = wmsCargoOwnersService.getOne(queryWrapper2);
+        if (wmsCargoOwners == null) {
+            throw new RuntimeException("货主编码【" + ownerCode + "】不存在，请检查导入数据");
+        }
         wmsInventory.setOwnerId(wmsCargoOwners.getId());
 
         //商品编码
@@ -132,6 +151,9 @@ public class WmsInventoryServiceImpl extends ServiceImpl<WmsInventoryMapper, Wms
         LambdaQueryWrapper<WmsProducts> queryWrapper3 = new LambdaQueryWrapper<WmsProducts>()
                 .eq(WmsProducts::getProductCode, productCode);
         WmsProducts wmsProducts = wmsProductsService.getOne(queryWrapper3);
+        if (wmsProducts == null) {
+            throw new RuntimeException("商品编码【" + productCode + "】不存在，请检查导入数据");
+        }
         wmsInventory.setProductId(wmsProducts.getId());
 
         return wmsInventory;

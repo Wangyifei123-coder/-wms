@@ -14,10 +14,11 @@ import org.jeecg.modules.wms.inorder.entity.WmsStockInOrders;
 import org.jeecg.modules.wms.inorder.service.IWmsStockInOrderItemsService;
 import org.jeecg.modules.wms.inorder.service.IWmsStockInOrdersService;
 import org.jeecg.modules.wms.inventory.vo.WmsInventoryTransParam;
-import org.jeecg.modules.wms.inventory.service.impl.WmsInventoryTransByReceiving;
+import org.jeecg.modules.wms.inventory.service.impl.WmsInventoryTransByPutaway;
 import org.jeecg.modules.wms.wmstask.entity.WmsTasks;
 import org.jeecg.modules.wms.wmstask.entity.WmsTasksRecords;
 import org.jeecg.modules.wms.wmstask.mapper.WmsTasksMapper;
+import org.jeecg.modules.wms.wmstask.mapper.WmsTasksRecordsMapper;
 import org.jeecg.modules.wms.wmstask.service.IWmsTasksRecordsService;
 import org.jeecg.modules.wms.wmstask.service.IWmsTasksService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,7 +48,12 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
     @Autowired
     private RedisUtil redisUtil;
     @Autowired
-    private WmsInventoryTransByReceiving  wmsInventoryTransByReceiving;
+    private WmsInventoryTransByPutaway wmsInventoryTransByPutaway;
+    @Autowired
+    private WmsTasksRecordsMapper wmsTasksRecordsMapper;
+
+
+
 
     /**
      * 创建收货任务
@@ -181,6 +187,10 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
         String inOrderStatus = wmsStockInOrdersService.updateReceivedStatus(wmsTasks.getStockInOrderId());
 
         // todo 如果入库单收货完成，自动创建上架任务
+        if(WarehouseDictEnum.INBOUND_RECEIVED.getCode().equals(inOrderStatus)){
+            //创建上架任务
+            createPutawayTask(wmsTasks.getStockInOrderId());
+        }
 
         //存储库存信息
         //库存属性
@@ -191,10 +201,11 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
         inventoryTransParam.setProductId(wmsTasksRecords.getProductId());
         inventoryTransParam.setExecQuantity(wmsTasksRecords.getExecQuantity());
         inventoryTransParam.setWarehouseId(wmsTasksRecords.getTargetWarehouseId());
+        inventoryTransParam.setSourceLocationCode(wmsTasks.getSourceLocationCode());
         inventoryTransParam.setTargetLocationCode(wmsTasksRecords.getTargetLocationCode());
         inventoryTransParam.setBatchNumber(wmsTasksRecords.getBatchNumber());
         inventoryTransParam.setExpiryDate(wmsTasksRecords.getExpiryDate());
-        inventoryTransParam.setTransactionType(WarehouseDictEnum.INVENTORY_RECEIVING.getCode());
+        inventoryTransParam.setTransactionType(WarehouseDictEnum.INVENTORY_PUTAWAY.getCode());
         //保质期到期日
         inventoryTransParam.setExpiryDate(wmsTasksRecords.getExpiryDate());
         //入库时间
@@ -206,9 +217,16 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
             inventoryTransParam.setIsSellable("0");
         }
 
-        wmsInventoryTransByReceiving.transfer(inventoryTransParam);
+        //存储库存
+        wmsInventoryTransByPutaway.transfer(inventoryTransParam);
     }
 
+
+    /**
+     * 执行任务
+     * @param wmsTasksRecords
+     * @return
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public WmsTasks execute(WmsTasksRecords wmsTasksRecords) {
@@ -230,7 +248,6 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
         if(completedQuantity+executeQuantity>planQuantity){
             throw new JeecgBootException("总执行数量不能大于计划数量");
         }
-
 
 
         //仓库id
@@ -265,7 +282,7 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
         //向任务表增加完成收货数量
         LambdaUpdateWrapper<WmsTasks> wmsTasksLambdaUpdateWrapper = new LambdaUpdateWrapper<WmsTasks>()
                 .eq(WmsTasks::getId, taskId)
-                .setSql("completed_quantity = completed_quantity + ?", executeQuantity);
+                .setSql("completed_quantity = completed_quantity + {0}", executeQuantity);
 
         boolean update = this.update(wmsTasksLambdaUpdateWrapper);
         if(!update){
@@ -285,5 +302,91 @@ public class WmsTasksServiceImpl extends ServiceImpl<WmsTasksMapper, WmsTasks> i
         return wmsTasks;
     }
 
+
+
+    /**
+     * 自动创建上架任务
+     * @param inOrderId
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void createPutawayTask(String inOrderId) {
+
+        //获取入库单信息
+        WmsStockInOrders stockInOrders = wmsStockInOrdersService.getById(inOrderId);
+        //如果非收货完成状态则不创建上架任务
+        if(!WarehouseDictEnum.INBOUND_RECEIVED.getCode().equals(stockInOrders.getStatus())){
+            return;
+        }
+
+        //根据入库单id查询任务记录表中为收货类型的任务且收货类型为良品
+        List<WmsTasksRecords> putawayTasks = wmsTasksRecordsMapper.selectByOrderIdAndTaskType(inOrderId, WarehouseDictEnum.TASK_TYPE_RECEIVING.getCode(), WarehouseDictEnum.RECEIVING_GOOD.getCode());
+
+        //根据收货记录自动创建上架任务
+        for(WmsTasksRecords putawayTask : putawayTasks) {
+            //创建上架任务
+            WmsTasks wmsTasks = new WmsTasks();
+            wmsTasks.setTaskNumber(generateTaskCode());//任务编号
+            wmsTasks.setTaskType(WarehouseDictEnum.TASK_TYPE_PUTAWAY.getCode());//设置任务类型为上架任务
+            wmsTasks.setTaskStatus(WarehouseDictEnum.TASK_STATUS_CREATED.getCode());//设置任务状态为已创建
+            wmsTasks.setCreateTime(new Date());//设置创建时间
+            wmsTasks.setStockInOrderId(putawayTask.getStockInOrderId());//设置入库单id
+            wmsTasks.setStockInOrderItemId(putawayTask.getStockInOrderItemId());//设置入库单明细id
+            wmsTasks.setProductId(putawayTask.getProductId());//设置商品id
+            wmsTasks.setQuantity(putawayTask.getExecQuantity());//待上架数量为收货完成数量
+            wmsTasks.setCompletedQuantity(0);//设置完成数量为0
+            wmsTasks.setSourceLocationCode(putawayTask.getTargetLocationCode());//来源储位编码为目标储位编码
+            wmsTasks.setSourceContainerCode(putawayTask.getTargetContainerCode());//来源容器编码为目标容器编码
+            wmsTasks.setTargetWarehouseId(putawayTask.getTargetWarehouseId());//设置仓库id
+            wmsTasks.setBatchNumber(putawayTask.getBatchNumber());//设置批次号
+            wmsTasks.setExpiryDate(putawayTask.getExpiryDate());//设置保质期到期日
+            wmsTasks.setOperator(putawayTask.getOperator());//设置操作人
+            save(wmsTasks);
+        }
+
+        //更新入库单状态为上架中
+        WmsStockInOrders stockInOrdersUpdate = new WmsStockInOrders();
+        stockInOrdersUpdate.setId(inOrderId);
+        stockInOrdersUpdate.setStatus(WarehouseDictEnum.INBOUND_PUTAWAYING.getCode());
+        boolean b = wmsStockInOrdersService.updateById(stockInOrdersUpdate);
+        if(!b){
+            throw new JeecgBootException("创建上架任务过程中更新入库单状态失败");
+        }
+    }
+
+    /**
+     * 上架
+     * @param wmsTasksRecords
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void putaway(WmsTasksRecords wmsTasksRecords) {
+
+        //使用公共方法，执行上架操作
+        WmsTasks wmsTasks = execute(wmsTasksRecords);
+
+        //查询上架任务记录，计算上架总数并记录到入库单明细
+        stockInOrderItemsService.updatePutawayStatus(wmsTasks.getStockInOrderItemId());
+        //更新入库单状态为上架完成或上架中
+        String inOrderStatus = wmsStockInOrdersService.updatePutawayStatus(wmsTasks.getStockInOrderId());
+
+        //向库存表中添加库存记录
+        //wmsInventoryService.createInventoryByReceive(wmsTasksRecords);
+        WmsInventoryTransParam inventoryTransParam = new WmsInventoryTransParam();//库存变更参数设置
+        inventoryTransParam.setProductId(wmsTasksRecords.getProductId());
+        inventoryTransParam.setExecQuantity(wmsTasksRecords.getExecQuantity());
+        inventoryTransParam.setWarehouseId(wmsTasksRecords.getTargetWarehouseId());
+        inventoryTransParam.setSourceLocationCode(wmsTasksRecords.getSourceLocationCode());
+        inventoryTransParam.setTargetLocationCode(wmsTasksRecords.getTargetLocationCode());
+        inventoryTransParam.setBatchNumber(wmsTasksRecords.getBatchNumber());
+        inventoryTransParam.setExpiryDate(wmsTasksRecords.getExpiryDate());
+        inventoryTransParam.setTransactionType(WarehouseDictEnum.INVENTORY_PUTAWAY.getCode());
+        inventoryTransParam.setRemarks("上架,入库单:" + wmsTasksRecords.getStockInOrderId());
+        //上架时间
+        inventoryTransParam.setOperationTime(wmsTasksRecords.getOperationTime());
+
+        //存储库存
+        wmsInventoryTransByPutaway.transfer(inventoryTransParam);
+    }
 
 }

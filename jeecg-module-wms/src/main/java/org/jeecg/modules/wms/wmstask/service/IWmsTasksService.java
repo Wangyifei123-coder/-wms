@@ -44,4 +44,15 @@ public interface IWmsTasksService extends IService<WmsTasks> {
     public WmsTasks execute(WmsTasksRecords wmsTasksRecords);
 
 
+    /**
+     * 上架
+     * @param wmsTasksRecords
+     */
+    void putaway(WmsTasksRecords wmsTasksRecords);
+
+    /**
+     * 自动创建上架任务
+     * @param inOrderId
+     */
+    void createPutawayTask(String inOrderId);
 }

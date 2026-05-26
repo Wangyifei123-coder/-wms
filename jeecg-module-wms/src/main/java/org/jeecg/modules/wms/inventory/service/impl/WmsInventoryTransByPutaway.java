@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.apache.commons.lang3.StringUtils;
-import org.jeecg.modules.wms.config.WarehouseDictEnum;
 import org.jeecg.modules.wms.goods.entity.WmsProducts;
 import org.jeecg.modules.wms.goods.service.IWmsProductsService;
 import org.jeecg.modules.wms.inventory.entity.WmsInventory;
@@ -16,7 +15,6 @@ import org.jeecg.modules.wms.inventory.vo.WmsInventoryTransParam;
 import org.jeecg.modules.wms.warehouse.entity.WmsStorageLocations;
 import org.jeecg.modules.wms.warehouse.service.IWmsStorageLocationsService;
 import org.jeecg.modules.wms.warehouse.service.IWmsStorageZonesService;
-import org.jeecg.modules.wms.wmstask.entity.WmsTasksRecords;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -31,7 +29,7 @@ import java.util.Date;
  * @date 2025/7/19 16:23
  */
 @Service
-public class WmsInventoryTransByPutway extends ServiceImpl<WmsInventoryTransMapper, WmsInventoryTrans> implements IWmsInventoryTransService {
+public class WmsInventoryTransByPutaway extends ServiceImpl<WmsInventoryTransMapper, WmsInventoryTrans> implements IWmsInventoryTransService {
 
     //    @Autowired
 //    public WmsInventoryTransByReceiving(IWmsInventoryService wmsInventoryService, IWmsInventoryTransService wmsInventoryTransService, IWmsStorageLocationsService wmsStorageLocationsService, IWmsStorageZonesService wmsStorageZonesService, IWmsProductsService wmsProductsService){
