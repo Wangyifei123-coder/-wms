@@ -23,11 +23,9 @@ public interface IWmsProductsService extends IService<WmsProducts> {
      * 修改商品
      */
     void edit(WmsProducts wmsProducts);
-
     /**
      * 导入商品
      * @param wmsProductsImportList
      */
     void importProduct(List<WmsProductsImport> wmsProductsImportList);
-
 }

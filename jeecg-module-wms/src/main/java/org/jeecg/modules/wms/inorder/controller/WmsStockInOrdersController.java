@@ -49,7 +49,7 @@ import org.apache.shiro.authz.annotation.RequiresPermissions;
  /**
  * @Description: 入库单主表
  * @Author: jeecg-boot
- * @Date:   2026-05-17
+ * @Date:   2025-08-30
  * @Version: V1.0
  */
 @Tag(name="入库单主表")
@@ -61,7 +61,7 @@ public class WmsStockInOrdersController {
 	private IWmsStockInOrdersService wmsStockInOrdersService;
 	@Autowired
 	private IWmsStockInOrderItemsService wmsStockInOrderItemsService;
-	
+
 	/**
 	 * 分页列表查询
 	 *
@@ -78,13 +78,12 @@ public class WmsStockInOrdersController {
 								   @RequestParam(name="pageNo", defaultValue="1") Integer pageNo,
 								   @RequestParam(name="pageSize", defaultValue="10") Integer pageSize,
 								   HttpServletRequest req) {
-        //QueryWrapper<WmsStockInOrders> queryWrapper = QueryGenerator.initQueryWrapper(wmsStockInOrders, req.getParameterMap());
-		//Page<WmsStockInOrders> page = new Page<WmsStockInOrders>(pageNo, pageSize);
-		//IPage<WmsStockInOrders> pageList = wmsStockInOrdersService.page(page, queryWrapper);
-		IPage<WmsStockInOrders> pageList = wmsStockInOrdersService.queryList(wmsStockInOrders, pageNo, pageSize);
+        QueryWrapper<WmsStockInOrders> queryWrapper = QueryGenerator.initQueryWrapper(wmsStockInOrders, req.getParameterMap());
+		Page<WmsStockInOrders> page = new Page<WmsStockInOrders>(pageNo, pageSize);
+		IPage<WmsStockInOrders> pageList = wmsStockInOrdersService.page(page, queryWrapper);
 		return Result.OK(pageList);
 	}
-	
+
 	/**
 	 *   添加
 	 *
@@ -98,11 +97,11 @@ public class WmsStockInOrdersController {
 	public Result<String> add(@RequestBody WmsStockInOrdersPage wmsStockInOrdersPage) {
 		WmsStockInOrders wmsStockInOrders = new WmsStockInOrders();
 		BeanUtils.copyProperties(wmsStockInOrdersPage, wmsStockInOrders);
-		//wmsStockInOrdersService.saveMain(wmsStockInOrders, wmsStockInOrdersPage.getWmsStockInOrderItemsList());
 		wmsStockInOrdersService.add(wmsStockInOrders);
+//		wmsStockInOrdersService.saveMain(wmsStockInOrders, wmsStockInOrdersPage.getWmsStockInOrderItemsList());
 		return Result.OK("添加成功！");
 	}
-	
+
 	/**
 	 *  编辑
 	 *
@@ -123,40 +122,31 @@ public class WmsStockInOrdersController {
 		wmsStockInOrdersService.updateMain(wmsStockInOrders, wmsStockInOrdersPage.getWmsStockInOrderItemsList());
 		return Result.OK("编辑成功!");
 	}
-
 	 /**
-	  *  提交审核
-	  *
-	  * @Param id
+	  * 提交审核
 	  */
 	 @AutoLog(value = "入库单主表-提交审核")
 	 @Operation(summary="入库单主表-提交审核")
-	 //@RequiresPermissions("inorder:wms_stock_in_orders:submitAudit")
+//	 @RequiresPermissions("inorder:wms_stock_in_orders:submitaudit")
 	 @PostMapping(value = "/submitAudit")
-	 public Result<String> submitAudit(@RequestParam(name="id",required=true) String id) {
-		 wmsStockInOrdersService.submitAudit(id);
-
-		 return Result.OK("提交审核成功!");
+	 public Result<String> submit(@RequestBody WmsStockInOrdersPage wmsStockInOrdersPage) {
+		 wmsStockInOrdersService.submitAudit(wmsStockInOrdersPage);
+		 return Result.OK("提交成功！");
 	 }
-
-
 	 /**
-	  *  提交审核
+	  *  审核
 	  *
-	  * @Param wmsStockInOrders
+	  * @param wmsStockInOrdersPage
+	  * @return
 	  */
 	 @AutoLog(value = "入库单主表-审核")
 	 @Operation(summary="入库单主表-审核")
-	 //@RequiresPermissions("inorder:wms_stock_in_orders:submitAudit")
+	 @RequiresPermissions("inorder:wms_stock_in_orders:audit")
 	 @RequestMapping(value = "/audit", method = {RequestMethod.PUT,RequestMethod.POST})
-	 public Result<String> audit(@RequestBody WmsStockInOrders wmsStockInOrders) {
-		 wmsStockInOrdersService.audit(wmsStockInOrders);
-
+	 public Result<String> audit(@RequestBody WmsStockInOrdersPage wmsStockInOrdersPage) {
+		 wmsStockInOrdersService.audit(wmsStockInOrdersPage);
 		 return Result.OK("审核完成!");
 	 }
-
-
-	
 	/**
 	 *   通过id删除
 	 *
@@ -171,7 +161,7 @@ public class WmsStockInOrdersController {
 		wmsStockInOrdersService.delMain(id);
 		return Result.OK("删除成功!");
 	}
-	
+
 	/**
 	 *  批量删除
 	 *
@@ -186,7 +176,7 @@ public class WmsStockInOrdersController {
 		this.wmsStockInOrdersService.delBatchMain(Arrays.asList(ids.split(",")));
 		return Result.OK("批量删除成功！");
 	}
-	
+
 	/**
 	 * 通过id查询
 	 *
@@ -204,7 +194,7 @@ public class WmsStockInOrdersController {
 		return Result.OK(wmsStockInOrders);
 
 	}
-	
+
 	/**
 	 * 通过id查询
 	 *

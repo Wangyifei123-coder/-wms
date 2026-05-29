@@ -22,7 +22,7 @@ import lombok.experimental.Accessors;
 /**
  * @Description: 库存变更表
  * @Author: jeecg-boot
- * @Date:   2026-05-20
+ * @Date:   2025-08-30
  * @Version: V1.0
  */
 @Data

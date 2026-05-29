@@ -2,16 +2,4 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.jeecg.modules.wms.inorder.mapper.WmsStockInOrdersMapper">
 
-    <select id="queryList" resultType="org.jeecg.modules.wms.inorder.entity.WmsStockInOrders"
-            parameterType="org.jeecg.modules.wms.inorder.entity.WmsStockInOrders">
-        SELECT a.*,
-               b.owner_name,
-               c.warehouse_name
-
-        FROM wms_stock_in_orders a
-        LEFT JOIN wms_cargo_owners b ON a.owner_id = b.id
-        LEFT JOIN wms_warehouses c ON a.warehouse_id = c.id
-
-
-    </select>
 </mapper>

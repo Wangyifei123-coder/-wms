@@ -1,6 +1,5 @@
 package org.jeecg.modules.wms.inventory.controller;
 
-import java.net.URLEncoder;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -9,20 +8,13 @@ import java.util.stream.Collectors;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
-
-import com.alibaba.excel.EasyExcel;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.common.system.query.QueryGenerator;
 import org.jeecg.common.system.query.QueryRuleEnum;
 import org.jeecg.common.util.oConvertUtils;
-import org.jeecg.modules.wms.goods.entity.WmsProducts;
-import org.jeecg.modules.wms.goods.excel.ImportGoodsListener;
-import org.jeecg.modules.wms.goods.excel.WmsProductsImport;
 import org.jeecg.modules.wms.inventory.entity.WmsInventory;
-import org.jeecg.modules.wms.inventory.excel.ImportInventoryListener;
-import org.jeecg.modules.wms.inventory.excel.WmsInventoryImport;
 import org.jeecg.modules.wms.inventory.service.IWmsInventoryService;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -50,7 +42,7 @@ import org.apache.shiro.authz.annotation.RequiresPermissions;
  /**
  * @Description: 库存表
  * @Author: jeecg-boot
- * @Date:   2026-05-20
+ * @Date:   2025-08-30
  * @Version: V1.0
  */
 @Tag(name="库存表")
@@ -60,7 +52,7 @@ import org.apache.shiro.authz.annotation.RequiresPermissions;
 public class WmsInventoryController extends JeecgController<WmsInventory, IWmsInventoryService> {
 	@Autowired
 	private IWmsInventoryService wmsInventoryService;
-	
+
 	/**
 	 * 分页列表查询
 	 *
@@ -77,14 +69,10 @@ public class WmsInventoryController extends JeecgController<WmsInventory, IWmsIn
 								   @RequestParam(name="pageNo", defaultValue="1") Integer pageNo,
 								   @RequestParam(name="pageSize", defaultValue="10") Integer pageSize,
 								   HttpServletRequest req) {
-        //QueryWrapper<WmsInventory> queryWrapper = QueryGenerator.initQueryWrapper(wmsInventory, req.getParameterMap());
-		//Page<WmsInventory> page = new Page<WmsInventory>(pageNo, pageSize);
-		//IPage<WmsInventory> pageList = wmsInventoryService.page(page, queryWrapper);
-		IPage<WmsInventory> pageList = wmsInventoryService.queryPage(wmsInventory,pageNo, pageSize);
-
-		return Result.OK(pageList);
+		IPage<WmsInventory> wmsInventoryIPage = wmsInventoryService.queryList(wmsInventory, pageNo, pageSize);
+		return Result.OK(wmsInventoryIPage);
 	}
-	
+
 	/**
 	 *   添加
 	 *
@@ -99,7 +87,7 @@ public class WmsInventoryController extends JeecgController<WmsInventory, IWmsIn
 		wmsInventoryService.save(wmsInventory);
 		return Result.OK("添加成功！");
 	}
-	
+
 	/**
 	 *  编辑
 	 *
@@ -114,7 +102,7 @@ public class WmsInventoryController extends JeecgController<WmsInventory, IWmsIn
 		wmsInventoryService.updateById(wmsInventory);
 		return Result.OK("编辑成功!");
 	}
-	
+
 	/**
 	 *   通过id删除
 	 *
@@ -129,7 +117,7 @@ public class WmsInventoryController extends JeecgController<WmsInventory, IWmsIn
 		wmsInventoryService.removeById(id);
 		return Result.OK("删除成功!");
 	}
-	
+
 	/**
 	 *  批量删除
 	 *
@@ -144,7 +132,7 @@ public class WmsInventoryController extends JeecgController<WmsInventory, IWmsIn
 		this.wmsInventoryService.removeByIds(Arrays.asList(ids.split(",")));
 		return Result.OK("批量删除成功!");
 	}
-	
+
 	/**
 	 * 通过id查询
 	 *
@@ -168,31 +156,23 @@ public class WmsInventoryController extends JeecgController<WmsInventory, IWmsIn
     * @param request
     * @param wmsInventory
     */
+    @RequiresPermissions("inventory:wms_inventory:exportXls")
     @RequestMapping(value = "/exportXls")
-	public void exportXls(HttpServletRequest request,HttpServletResponse response, WmsInventory wmsInventory) throws IOException {
-		//查询库存列表
-		Result<IPage<WmsInventory>> iPageResult = queryPageList(wmsInventory, 1, 1000, request);
-		List<WmsInventory> list = iPageResult.getResult().getRecords();
+    public ModelAndView exportXls(HttpServletRequest request, WmsInventory wmsInventory) {
+        return super.exportXls(request, wmsInventory, WmsInventory.class, "库存表");
+    }
 
-		// 这里注意 有同学反应使用swagger 会导致各种问题，请直接用浏览器或者用postman
-		response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-		response.setCharacterEncoding("utf-8");
-		// 这里URLEncoder.encode可以防止中文乱码 当然和easyexcel没有关系
-		String fileName = URLEncoder.encode("测试", "UTF-8").replaceAll("\\+", "%20");
-		response.setHeader("Content-disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
-		EasyExcel.write(response.getOutputStream(), WmsInventory.class).sheet("模板").doWrite(list);
-
-
-	}
     /**
       * 通过excel导入数据
-    * @param file
+    *
+    * @param request
+    * @param response
     * @return
     */
     @RequiresPermissions("inventory:wms_inventory:importExcel")
     @RequestMapping(value = "/importExcel", method = RequestMethod.POST)
-	public Result<?> importExcel(MultipartFile file) throws IOException {
-		EasyExcel.read(file.getInputStream(), WmsInventoryImport.class, new ImportInventoryListener(wmsInventoryService)).sheet().doRead();
-		return Result.OK("文件导入成功！");
-	}
+    public Result<?> importExcel(HttpServletRequest request, HttpServletResponse response) {
+        return super.importExcel(request, response, WmsInventory.class);
+    }
+
 }

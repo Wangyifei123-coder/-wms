@@ -20,7 +20,7 @@ import lombok.experimental.Accessors;
 /**
  * @Description: 任务执行记录表
  * @Author: jeecg-boot
- * @Date:   2026-05-19
+ * @Date:   2025-08-30
  * @Version: V1.0
  */
 @Data
@@ -61,7 +61,6 @@ public class WmsTasksRecords implements Serializable {
 	/**任务类型*/
 	@Excel(name = "任务类型", width = 15)
     @Schema(description = "任务类型")
-    @Dict(dicCode = "task_type")
     private String taskType;
 	/**商品id*/
 	@Excel(name = "商品id", width = 15)
@@ -144,12 +143,15 @@ public class WmsTasksRecords implements Serializable {
     @Schema(description = "目的仓库")
     private String targetWarehouseId;
 
+
     //入库单号
     @TableField(exist = false)
     private java.lang.String stockInOrderNumber;
+
     //商品名称
     @TableField(exist = false)
     private java.lang.String productName;
+
     //货主
     @TableField(exist = false)
     private java.lang.String ownerName;

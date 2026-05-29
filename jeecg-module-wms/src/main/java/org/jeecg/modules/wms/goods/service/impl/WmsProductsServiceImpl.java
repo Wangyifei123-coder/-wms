@@ -36,10 +36,8 @@ public class WmsProductsServiceImpl extends ServiceImpl<WmsProductsMapper, WmsPr
 
     @Autowired
     private IWmsProductImagesService wmsProductImagesService;
-
     @Autowired
     private IWmsProductBrandService wmsProductBrandService;
-
     @Transactional(rollbackFor = Exception.class)
     @Override
     public void add(WmsProducts wmsProducts) {
@@ -137,55 +135,48 @@ public class WmsProductsServiceImpl extends ServiceImpl<WmsProductsMapper, WmsPr
         code = ownerCode + categoryCode + code;
         return code;
     }
-
-
-
-        /**
-         * 导入商品
-         * @param wmsProductsImportList
-         */
-        @Override
-        public void importProduct(List<WmsProductsImport> wmsProductsImportList) {
-            for (WmsProductsImport wmsProductsImport : wmsProductsImportList){
-                WmsProducts products = convertWmsProducts(wmsProductsImport);
-                add(products);
-            }
+    /**
+     * 导入商品
+     * @param wmsProductsImportList
+     */
+    @Override
+    public void importProduct(List<WmsProductsImport> wmsProductsImportList) {
+        for (WmsProductsImport wmsProductsImport : wmsProductsImportList){
+            WmsProducts products = convertWmsProducts(wmsProductsImport);
+            add(products);
         }
-        /**
-         * 将WmsProductsImport转换为WmsProducts
-         * @param wmsProductsImport
-         * @return WmsProducts
-         */
-        private WmsProducts convertWmsProducts(WmsProductsImport wmsProductsImport) {
-            WmsProducts wmsProducts = new WmsProducts();
-            BeanUtils.copyProperties(wmsProductsImport,wmsProducts);
+    }
+    /**
+     * 将WmsProductsImport转换为WmsProducts
+     * @param wmsProductsImport
+     * @return WmsProducts
+     */
+    private WmsProducts convertWmsProducts(WmsProductsImport wmsProductsImport) {
+        WmsProducts wmsProducts = new WmsProducts();
+        BeanUtils.copyProperties(wmsProductsImport,wmsProducts);
+        //处理名称
+        //货主名称
+        String ownerName = wmsProductsImport.getOwnerName();
+        //根据货主名称查询货主
+        LambdaQueryWrapper<WmsCargoOwners> eq = new LambdaQueryWrapper<WmsCargoOwners>()
+                .eq(WmsCargoOwners::getOwnerName, ownerName);
+        WmsCargoOwners wmsCargoOwners = wmsCargoOwnersService.getOne(eq);
+        wmsProducts.setOwnerId(wmsCargoOwners.getId());
 
-            //处理名称
-            //货主名称
-            String ownerName = wmsProductsImport.getOwnerName();
-            //根据货主名称查询货主
-            LambdaQueryWrapper<WmsCargoOwners> eq = new LambdaQueryWrapper<WmsCargoOwners>()
-                    .eq(WmsCargoOwners::getOwnerName, ownerName);
-            WmsCargoOwners wmsCargoOwners = wmsCargoOwnersService.getOne(eq);
-            wmsProducts.setOwnerId(wmsCargoOwners.getId());
+        //根据商品分类名称查询分类
+        String categoryName = wmsProductsImport.getCategoryName();
+        LambdaQueryWrapper<WmsProductCategories> queryWrapper = new LambdaQueryWrapper<WmsProductCategories>()
+                .eq(WmsProductCategories::getCategoryName, categoryName);
+        WmsProductCategories wmsProductCategories = wmsProductCategoriesService.getOne(queryWrapper);
+        wmsProducts.setCategoryId(wmsProductCategories.getId());
+        //根据品牌名称查询 品牌
+        String brandName = wmsProductsImport.getProductBrandName();
+        LambdaQueryWrapper<WmsProductBrand> queryWrapper2 = new LambdaQueryWrapper<WmsProductBrand>()
+                .eq(WmsProductBrand::getName, brandName);
+        WmsProductBrand wmsProductBrand = wmsProductBrandService.getOne(queryWrapper2);
+        wmsProducts.setProductBrand(wmsProductBrand.getId());
 
-            //根据商品分类名称查询分类
-            String categoryName = wmsProductsImport.getCategoryName();
-            LambdaQueryWrapper<WmsProductCategories> queryWrapper = new LambdaQueryWrapper<WmsProductCategories>()
-                    .eq(WmsProductCategories::getCategoryName, categoryName);
-            WmsProductCategories wmsProductCategories = wmsProductCategoriesService.getOne(queryWrapper);
-            wmsProducts.setCategoryId(wmsProductCategories.getId());
-            //根据品牌名称查询 品牌
-            String brandName = wmsProductsImport.getProductBrandName();
-            LambdaQueryWrapper<WmsProductBrand> queryWrapper2 = new LambdaQueryWrapper<WmsProductBrand>()
-                    .eq(WmsProductBrand::getName, brandName);
-            WmsProductBrand wmsProductBrand = wmsProductBrandService.getOne(queryWrapper2);
-            wmsProducts.setProductBrand(wmsProductBrand.getId());
-
-            return wmsProducts;
-        }
-
-
-
+        return wmsProducts;
+    }
 
 }

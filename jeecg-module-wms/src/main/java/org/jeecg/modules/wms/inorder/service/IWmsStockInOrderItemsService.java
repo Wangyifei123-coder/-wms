@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * @Description: 入库单明细
  * @Author: jeecg-boot
- * @Date:   2026-05-17
+ * @Date:   2025-08-30
  * @Version: V1.0
  */
 public interface IWmsStockInOrderItemsService extends IService<WmsStockInOrderItems> {
@@ -20,7 +20,6 @@ public interface IWmsStockInOrderItemsService extends IService<WmsStockInOrderIt
 	 */
 	public List<WmsStockInOrderItems> selectByMainId(String mainId);
 
-
 	/**
 	 * 更新收货完成状态
 	 * @param stockInOrderItemId 入库单明细id
@@ -28,8 +27,10 @@ public interface IWmsStockInOrderItemsService extends IService<WmsStockInOrderIt
 	void updateReceivedStatus(String stockInOrderItemId);
 
 	/**
-	 * 更新上架总数
-	 * @param stockInOrderItemId
+	 * 更新上架完成状态
+	 * @param stockInOrderItemId 入库单明细id
 	 */
 	void updatePutawayStatus(String stockInOrderItemId);
+
+
 }

@@ -329,3 +329,10 @@ justauth:
     type: default
     prefix: 'demo::'
     timeout: 1h
+#顺丰接口参数
+wms:
+  express_api:
+    client_code: YZJT4KXI
+    check_word: TFLEuGfh1kla7PJwgwUkbmW9yZfP4OjW
+    call_url: https://sfapi-sbox.sf-express.com/std/service
+    monthly_card: 7551234567

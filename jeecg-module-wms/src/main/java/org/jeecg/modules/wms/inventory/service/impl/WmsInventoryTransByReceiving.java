@@ -2,16 +2,16 @@ package org.jeecg.modules.wms.inventory.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.apache.commons.lang3.StringUtils;
 import org.jeecg.modules.wms.goods.entity.WmsProducts;
 import org.jeecg.modules.wms.goods.service.IWmsProductsService;
 import org.jeecg.modules.wms.inventory.entity.WmsInventory;
 import org.jeecg.modules.wms.inventory.entity.WmsInventoryTrans;
-import org.jeecg.modules.wms.inventory.vo.WmsInventoryTransParam;
 import org.jeecg.modules.wms.inventory.mapper.WmsInventoryTransMapper;
 import org.jeecg.modules.wms.inventory.service.IWmsInventoryService;
 import org.jeecg.modules.wms.inventory.service.IWmsInventoryTransService;
+import org.jeecg.modules.wms.inventory.vo.WmsInventoryTransParam;
 import org.jeecg.modules.wms.warehouse.entity.WmsStorageLocations;
 import org.jeecg.modules.wms.warehouse.service.IWmsStorageLocationsService;
 import org.jeecg.modules.wms.warehouse.service.IWmsStorageZonesService;
@@ -20,31 +20,29 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Date;
+
+/**
+ * @Description: 收货时进行库存变更
+ * @Author: jeecg-boot
+ * @Date: 2025-08-30
+ * @Version: V1.0
+ */
 @Service
 public class WmsInventoryTransByReceiving extends ServiceImpl<WmsInventoryTransMapper, WmsInventoryTrans> implements IWmsInventoryTransService {
 
     @Autowired
-    private IWmsInventoryService wmsInventoryService;
+    private IWmsProductsService wmsProductsService;
 
-    //注入储位表service
     @Autowired
     private IWmsStorageLocationsService wmsStorageLocationsService;
 
-    //注入储区service
     @Autowired
-    private IWmsStorageZonesService wmsStorageZonesService;
-
-    //注入商品service
-    @Autowired
-    private IWmsProductsService wmsProductsService;
+    private IWmsInventoryService wmsInventoryService;
 
 
-    /**
-     * 库存变更
-     * @param inventoryTransParam
-     */
-    @Override
     @Transactional(rollbackFor = Exception.class)
+    @Override
     public void transfer(WmsInventoryTransParam inventoryTransParam) {
         //非空判断，目标储位、商品id、执行数量,是否可售
         if (StringUtils.isEmpty(inventoryTransParam.getTargetLocationCode())
@@ -67,18 +65,21 @@ public class WmsInventoryTransByReceiving extends ServiceImpl<WmsInventoryTransM
             //抛出异常
             throw new RuntimeException("储位编码在储位表中不存在");
         }
-        //库存属性 1：可售 2：不可售
-        String isSellable = inventoryTransParam.getIsSellable();
-
+        //是否可售库存
+        String isSellable = wmsStorageLocations.getIsSellable();
+        //是否可售库存
+        if(!inventoryTransParam.getIsSellable().equals(isSellable)){
+            throw new RuntimeException("良品放在可售储位，不良品放在不可售储位");
+        }
         //根据唯一key获取库存
         WmsInventory wmsInventoryDb = wmsInventoryService.getInventoryByUniqueKey(inventoryTransParam.getProductId(), inventoryTransParam.getTargetLocationCode(), inventoryTransParam.getBatchNumber());
         //判断库存是否为空
         if (wmsInventoryDb == null) {
-           
+
             //创建库存对象
             wmsInventoryDb = new WmsInventory();
-            BeanUtils.copyProperties(inventoryTransParam,wmsInventoryDb);
             wmsInventoryDb.setOwnerId(products.getOwnerId());
+            BeanUtils.copyProperties(inventoryTransParam,wmsInventoryDb);
             wmsInventoryDb.setStockQuantity(inventoryTransParam.getExecQuantity());
             wmsInventoryDb.setLocationCode(inventoryTransParam.getTargetLocationCode());
             //如果储位是可售库存，则设置可用库存为数量
@@ -93,10 +94,20 @@ public class WmsInventoryTransByReceiving extends ServiceImpl<WmsInventoryTransM
             LambdaUpdateWrapper<WmsInventory> wmsInventoryLambdaUpdateWrapper = new LambdaUpdateWrapper<WmsInventory>()
                     .eq(WmsInventory::getId, wmsInventoryDb.getId())
                     .setSql("stock_quantity=stock_quantity+{0}", inventoryTransParam.getExecQuantity())
-                    .setSql(isSellable.equals("1"),"available_quantity=available_quantity+{0}", inventoryTransParam.getExecQuantity());
+                    .setSql("available_quantity=available_quantity+{0}", inventoryTransParam.getExecQuantity());
             wmsInventoryService.update(null,wmsInventoryLambdaUpdateWrapper);
 
         }
-        
+        //插入库存变更表
+        WmsInventoryTrans wmsInventoryTrans = new WmsInventoryTrans();
+        wmsInventoryTrans.setProductId(inventoryTransParam.getProductId());
+        wmsInventoryTrans.setLocationCode(inventoryTransParam.getTargetLocationCode());
+        wmsInventoryTrans.setBatchNumber(inventoryTransParam.getBatchNumber());
+        wmsInventoryTrans.setChangeQuantity(inventoryTransParam.getExecQuantity());
+        wmsInventoryTrans.setTransactionType(inventoryTransParam.getTransactionType());
+        wmsInventoryTrans.setRemarks(inventoryTransParam.getRemarks());
+        wmsInventoryTrans.setTransactionTime(new Date());
+        save(wmsInventoryTrans);
+
     }
 }

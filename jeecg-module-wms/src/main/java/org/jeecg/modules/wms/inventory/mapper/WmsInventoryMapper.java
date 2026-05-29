@@ -9,16 +9,12 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 /**
  * @Description: 库存表
  * @Author: jeecg-boot
- * @Date:   2026-05-20
+ * @Date:   2025-08-30
  * @Version: V1.0
  */
 public interface WmsInventoryMapper extends BaseMapper<WmsInventory> {
-
     /**
-     * 库存列表查询
-     * @param wmsInventory
-     * @return
+     * 综合查询库存列表
      */
-    List<WmsInventory> queryList(WmsInventory wmsInventory);
-
+    public List<WmsInventory> queryList(WmsInventory wmsInventory);
 }

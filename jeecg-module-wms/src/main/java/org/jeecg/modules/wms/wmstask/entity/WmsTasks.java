@@ -20,7 +20,7 @@ import lombok.experimental.Accessors;
 /**
  * @Description: 任务表
  * @Author: jeecg-boot
- * @Date:   2026-05-19
+ * @Date:   2025-08-30
  * @Version: V1.0
  */
 @Data
@@ -154,14 +154,16 @@ public class WmsTasks implements Serializable {
     //货主名称
     @TableField(exist = false)
     private java.lang.String ownerName;
+
     //商品名称
     @TableField(exist = false)
     private java.lang.String productName;
+
     //入库单号
     @TableField(exist = false)
     private java.lang.String stockInOrderNumber;
+
     //仓库名称
     @TableField(exist = false)
     private java.lang.String warehouseName;
-
 }

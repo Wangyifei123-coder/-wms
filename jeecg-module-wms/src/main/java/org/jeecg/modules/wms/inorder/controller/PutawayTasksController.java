@@ -3,13 +3,11 @@ package org.jeecg.modules.wms.inorder.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.common.aspect.annotation.AutoLog;
-import org.jeecg.modules.wms.WarehouseDictEnum;
 import org.jeecg.modules.wms.wmstask.entity.WmsTasks;
 import org.jeecg.modules.wms.wmstask.entity.WmsTasksRecords;
 import org.jeecg.modules.wms.wmstask.service.IWmsTasksRecordsService;
@@ -34,6 +32,8 @@ public class PutawayTasksController {
     @Autowired
    private IWmsTasksService wmsTasksService;
 
+//   @Autowired
+//   private IPutawayTasksService putawayTasksService;
 
    @Autowired
    private IWmsTasksRecordsService wmsTasksRecordsService;
@@ -44,22 +44,17 @@ public class PutawayTasksController {
                                   @RequestParam(name="pageNo", defaultValue="1") Integer pageNo,
                                   @RequestParam(name="pageSize", defaultValue="10") Integer pageSize,
                                   HttpServletRequest req) {
-       // 设置任务类型为上架任务
-       wmsTasks.setTaskType(WarehouseDictEnum.TASK_TYPE_PUTAWAY.getCode());
-       IPage<WmsTasks> wmsTasksIPage = wmsTasksService.pageQuery(wmsTasks, pageNo, pageSize);
+       //todo 设置任务类型为收货任务
+       IPage<WmsTasks> wmsTasksIPage = wmsTasksService.list(wmsTasks, pageNo, pageSize);
        return Result.OK(wmsTasksIPage);
    }
-
-
-
    @Operation(summary="上架记录查询")
    @GetMapping(value = "/records")
    public Result<IPage<WmsTasksRecords>> records(WmsTasksRecords wmsTasksRecords,
                                   @RequestParam(name="pageNo", defaultValue="1") Integer pageNo,
                                   @RequestParam(name="pageSize", defaultValue="10") Integer pageSize,
                                   HttpServletRequest req) {
-       // todo 设置任务类型为上架任务
-       wmsTasksRecords.setTaskType(WarehouseDictEnum.TASK_TYPE_PUTAWAY.getCode());
+       //todo 设置任务类型为收货任务
        IPage<WmsTasksRecords> records = wmsTasksRecordsService.pageList(wmsTasksRecords, pageNo, pageSize);
        return Result.OK(records);
    }

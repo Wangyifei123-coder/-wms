@@ -7,15 +7,12 @@ import org.jeecg.modules.wms.inventory.vo.WmsInventoryTransParam;
 /**
  * @Description: 库存变更表
  * @Author: jeecg-boot
- * @Date:   2026-05-20
+ * @Date:   2025-08-30
  * @Version: V1.0
  */
 public interface IWmsInventoryTransService extends IService<WmsInventoryTrans> {
-
     /**
-     * 库存变更
-     * @param inventoryTransParam
+     * 变更库存
      */
     void transfer(WmsInventoryTransParam inventoryTransParam);
-
 }
