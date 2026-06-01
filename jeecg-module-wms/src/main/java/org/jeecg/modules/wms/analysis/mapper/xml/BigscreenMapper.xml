@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.jeecg.modules.wms.analysis.mapper.BigscreenMapper">
+
+    <!--统计wms_task-->
+    <select id="countTaskList"
+            parameterType="org.jeecg.modules.wms.wmstask.entity.WmsTasks"
+            resultType="org.jeecg.modules.wms.wmstask.entity.WmsTasks">
+        select  count(1)task_count,task_type from wms_tasks t
+        where 1=1
+        <if test="createTimeString != null and createTimeString !=''">
+            and DATE(t.create_time) = #{createTimeString}
+        </if>
+        <if test="taskStatus != null and taskStatus !=''">
+            and t.task_status = #{taskStatus}
+        </if>
+        <!--根据目的仓库查询-->
+        <if test="targetWarehouseId != null and targetWarehouseId !=''">
+            and t.target_warehouse_id = #{targetWarehouseId}
+        </if>
+        <!--根据源仓库查询-->
+        <if test="sourceWarehouseId != null and sourceWarehouseId !=''">
+            and t.source_warehouse_id = #{sourceWarehouseId}
+        </if>
+
+        group by  t.task_type
+    </select>
+
+    <!--统计包裹数量（按状态分组）-->
+    <select id="countShipmentByStatus"
+            resultType="java.util.Map">
+        SELECT s.status AS shipmentStatus, COUNT(1) AS shipmentCount
+        FROM wms_shipment s
+        LEFT JOIN wms_out_orders o ON s.order_id = o.id
+        WHERE o.warehouse_id = #{warehouseId}
+        <if test="date != null and date != ''">
+            AND DATE(s.create_time) = #{date}
+        </if>
+        GROUP BY s.status
+    </select>
+
+    <!--统计入库单数量（按月分组）-->
+    <select id="countInOrdersByMonth"
+            resultType="java.util.Map">
+        SELECT MONTH(t.create_time) AS month, COUNT(1) AS orderCount
+        FROM wms_stock_in_orders t
+        WHERE t.warehouse_id = #{warehouseId}
+          AND YEAR(t.create_time) = #{year}
+        GROUP BY MONTH(t.create_time)
+        ORDER BY month
+    </select>
+
+    <!--统计出库单数量（按月分组）-->
+    <select id="countOutOrdersByMonth"
+            resultType="java.util.Map">
+        SELECT MONTH(t.create_time) AS month, COUNT(1) AS orderCount
+        FROM wms_out_orders t
+        WHERE t.warehouse_id = #{warehouseId}
+          AND YEAR(t.create_time) = #{year}
+        GROUP BY MONTH(t.create_time)
+        ORDER BY month
+    </select>
+</mapper>
