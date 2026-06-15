@@ -1,26 +1,26 @@
-version: '2'
 services:
-  jeecg-boot-mysql:
-    build:
-      context: ./db
-    environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_ROOT_HOST: '%'
-      TZ: Asia/Shanghai
-    restart: always
-    container_name: jeecg-boot-mysql
-    image: jeecg-boot-mysql
-    command:
-      --character-set-server=utf8mb4
-      --collation-server=utf8mb4_general_ci
-      --explicit_defaults_for_timestamp=true
-      --lower_case_table_names=1
-      --max_allowed_packet=128M
-      --default-authentication-plugin=caching_sha2_password
-    ports:
-      - 3306:3306
-    networks:
-      - jeecg-boot
+  # ==================== 原有服务 ====================
+#  jeecg-boot-mysql:
+#    build:
+#      context: ./db
+#    environment:
+#      MYSQL_ROOT_PASSWORD: 1234
+#      MYSQL_ROOT_HOST: '%'
+#      TZ: Asia/Shanghai
+#    restart: always
+#    container_name: jeecg-boot-mysql
+#    image: jeecg-boot-mysql
+#    command:
+#      --character-set-server=utf8mb4
+#      --collation-server=utf8mb4_general_ci
+#      --explicit_defaults_for_timestamp=true
+#      --lower_case_table_names=1
+#      --max_allowed_packet=128M
+#      --default-authentication-plugin=caching_sha2_password
+#    ports:
+#      - 3306:3306
+#    networks:
+#      - jeecg-boot
 
   jeecg-boot-redis:
     image: registry.cn-hangzhou.aliyuncs.com/jeecgdocker/redis:5.0
@@ -32,21 +32,67 @@ services:
     networks:
       - jeecg-boot
 
-  jeecg-boot-system:
-    build:
-      context: ./jeecg-module-system/jeecg-system-start
-    restart: on-failure
-    depends_on:
-      - jeecg-boot-mysql
-      - jeecg-boot-redis
-    container_name: jeecg-boot-system
-    image: jeecg-boot-system
-    hostname: jeecg-boot-system
+#  jeecg-boot-system:
+#    build:
+#      context: ./jeecg-module-system/jeecg-system-start
+#    restart: on-failure
+#    depends_on:
+#      - jeecg-boot-mysql
+#      - jeecg-boot-redis
+#    container_name: jeecg-boot-system
+#    image: jeecg-boot-system
+#    hostname: jeecg-boot-system
+#    ports:
+#      - 8080:8080
+#    networks:
+#      - jeecg-boot
+
+  # ==================== IoT 中间件 ====================
+
+  emqx:
+    image: emqx/emqx:5.5.1
+    container_name: wms-iot-emqx
     ports:
-      - 8080:8080
+      - "1883:1883"
+      - "18083:18083"
+    environment:
+      EMQX_NAME: wms-iot-emqx
     networks:
       - jeecg-boot
+    restart: always
+
+  rabbitmq:
+    image: rabbitmq:3.12-management
+    container_name: wms-iot-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: wangyifei
+      RABBITMQ_DEFAULT_PASS: "1234"
+      RABBITMQ_DEFAULT_VHOST: /wms-iot
+    networks:
+      - jeecg-boot
+    restart: always
+
+  influxdb:
+    image: influxdb:1.8
+    container_name: wms-iot-influxdb
+    ports:
+      - "8086:8086"
+    environment:
+      INFLUXDB_DB: influxdb_test_01
+      INFLUXDB_ADMIN_USER: admin
+      INFLUXDB_ADMIN_PASSWORD: "12345678"
+    volumes:
+      - influxdb-data:/var/lib/influxdb
+    networks:
+      - jeecg-boot
+    restart: always
 
 networks:
   jeecg-boot:
     name: jeecg_boot
+
+volumes:
+  influxdb-data:

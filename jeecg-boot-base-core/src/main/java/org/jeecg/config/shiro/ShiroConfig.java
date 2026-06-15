@@ -168,6 +168,8 @@ public class ShiroConfig {
         //websocket排除
         filterChainDefinitionMap.put("/websocket/**", "anon");//系统通知和公告
         filterChainDefinitionMap.put("/newsWebsocket/**", "anon");//CMS模块
+        filterChainDefinitionMap.put("/testwebsocket/**", "anon");//测试
+        filterChainDefinitionMap.put("/iotwebsocket/**", "anon");//测试
         filterChainDefinitionMap.put("/vxeSocket/**", "anon");//JVxeTable无痕刷新示例
 
         //性能监控——安全隐患泄露TOEKN（durid连接池也有）

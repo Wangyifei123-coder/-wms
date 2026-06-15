@@ -21,7 +21,7 @@ public class WebSocketConfig {
         return new ServerEndpointExporter();
     }
 
-    @Bean
+    /*@Bean
     public WebsocketFilter websocketFilter(){
         return new WebsocketFilter();
     }
@@ -33,6 +33,6 @@ public class WebSocketConfig {
         //TODO 临时注释掉，测试下线上socket总断的问题
         bean.addUrlPatterns("/taskCountSocket/*", "/websocket/*","/eoaSocket/*","/eoaNewChatSocket/*", "/newsWebsocket/*", "/dragChannelSocket/*", "/vxeSocket/*");
         return bean;
-    }
+    }*/
 
 }

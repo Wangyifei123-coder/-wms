@@ -22,6 +22,10 @@ management:
     web:
       exposure:
         include: metrics,httpexchanges,jeecghttptrace
+  metrics:
+    export:
+      influx:
+        enabled: false
 
 spring:
   main:
@@ -111,6 +115,7 @@ spring:
     exclude:
       - com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure
       - org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration
+      - org.springframework.ai.autoconfigure.openai.OpenAiAutoConfiguration
   datasource:
     druid:
       stat-view-servlet:
@@ -168,6 +173,13 @@ spring:
       host: 127.0.0.1
       port: 6379
       password: 123456
+  # rabbitmq 配置
+  rabbitmq:
+      host: 127.0.0.1
+      port: 5672
+      username: wangyifei
+      password: 1234
+      virtual-host: /wms-iot
 #mybatis plus 设置
 mybatis-plus:
   mapper-locations: classpath*:org/jeecg/**/xml/*Mapper.xml
@@ -191,9 +203,9 @@ jeecg:
   # AI集成
   ai-chat:
     enabled: true
-    model: deepseek-chat
-    apiKey: ??
-    apiHost: https://api.deepseek.com
+    model: mimo-v2.5-pro[1m]
+    apiKey: tp-csses554w3du8wq0ln2torfkq5g1bpv5rr7ozoc0p329qr3z
+    apiHost: https://token-plan-cn.xiaomimimo.com/v1
     timeout: 60
   # AIRag向量库
   ai-rag:
@@ -336,3 +348,20 @@ wms:
     check_word: TFLEuGfh1kla7PJwgwUkbmW9yZfP4OjW
     call_url: https://sfapi-sbox.sf-express.com/std/service
     monthly_card: 7551234567
+# mqtt 相关配置
+mqtt:
+  # mqtt broker 地址
+  brokerUri: tcp://127.0.0.1:1883
+  # 客户端id
+  serverClientId: wms_iot_server
+  username: admin
+  password: 1234
+  reportInterval: 60
+# influxdb
+influx:
+  url: http://127.0.0.1:8086/
+  token: WdPJ9lCLVVuEocOIFJrm1RlXK3oZVJU9uzJx9e67Ebzc-OIoLUXdPMDRWPkV4H0cgzEsjb2CIIi0HZZmEhwgzg==
+  bucket: influxdb_test_01
+  org: wyf
+  username: admin
+  password: 12345678
