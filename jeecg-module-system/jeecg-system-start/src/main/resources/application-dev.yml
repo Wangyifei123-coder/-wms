@@ -241,8 +241,8 @@ jeecg:
     excludeUrls: /test/jeecgDemo/demo3,/test/jeecgDemo/redisDemo/**,/bigscreen/category/**,/bigscreen/visual/**,/bigscreen/map/**,/jmreport/bigscreen2/**
   #阿里云oss存储和大鱼短信秘钥配置
   oss:
-    accessKey: LTAI5t9CMKp27D86rZFkEtzh
-    secretKey: 59tprDqBrp0QFraFWuun8cefzrGk58
+    accessKey: ${ALIYUN_OSS_ACCESS_KEY:your-access-key}
+    secretKey: ${ALIYUN_OSS_SECRET_KEY:your-secret-key}
     endpoint: oss-cn-hangzhou.aliyuncs.com
     bucketName: xingchen-wms-codewang
     # 短信模板
